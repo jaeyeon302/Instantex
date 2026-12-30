@@ -1,6 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => { await page.goto('/Instantex/'); await expect(page.locator('#preview svg')).toBeVisible(); });
+test('shows a compact wordmark without a separate logo or marketing intro', async ({page}) => {
+  await expect(page.locator('.brand')).toHaveText('instanTex');
+  await expect(page.locator('.brand .tex-wordmark')).toHaveText('Tex');
+  await expect(page.locator('.brand-mark, .intro')).toHaveCount(0);
+  await expect(page.locator('#editor')).toBeVisible();
+});
 test('renders live and keeps last valid preview for malformed input', async ({page}) => {
   await page.locator('#editor').fill('\\frac{1}{2}'); await expect(page.locator('#preview svg')).toBeVisible(); await expect(page.locator('#render-status')).toBeEmpty();
   await page.locator('#editor').fill('\\frac{'); await expect(page.locator('#render-status')).toContainText('Invalid'); await expect(page.locator('#preview svg')).toBeVisible(); await expect(page.locator('#copy')).toBeDisabled();
@@ -18,7 +24,7 @@ test('completes by Tab and allows touching a suggestion', async ({page}) => {
   await editor.fill('\\alp'); await page.getByRole('option',{name:'\\alpha'}).click(); await expect(editor).toHaveValue('\\alpha');
 });
 test('persists language and format', async ({page}) => {
-  await page.locator('#language').selectOption('ko'); await page.locator('input[value=svg]').check(); await page.reload(); await expect(page.locator('h1')).toHaveText('LaTeX, 바로 완성.'); await expect(page.locator('input[value=svg]')).toBeChecked();
+  await page.locator('#language').selectOption('ko'); await page.locator('input[value=svg]').check(); await page.reload(); await expect(page.locator('label[for=editor]')).toHaveText('LATEX 입력'); await expect(page.locator('input[value=svg]')).toBeChecked();
 });
 test('exports self-contained SVG and transparent PNG', async ({page}) => {
   await page.locator('input[value=svg]').check(); let downloadPromise = page.waitForEvent('download'); await page.locator('#download').click(); let download = await downloadPromise; const svg = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString()); expect(svg).toContain('<defs>'); expect(svg).not.toMatch(/https?:\/\/(?!www.w3.org)/); expect(svg).toContain('<path');

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="A simple, instant LaTeX equation editor.">
-  <title>Instantex — LaTeX, instantly</title>
+  <title>instanTex</title>
   <link rel="stylesheet" href="./assets/style.css">
   <style>mjx-assistive-mml {position:absolute !important; clip:rect(1px, 1px, 1px, 1px); padding:0 !important; border:0 !important; height:1px !important; width:1px !important; overflow:hidden; display:block !important;}</style>
   <script>
@@ -14,14 +14,12 @@
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="./" aria-label="Instantex home"><span class="brand-mark">i<span>.</span></span> Instantex</a><div class="language"><label for="language">Language</label><select id="language"><option value="en">English</option><option value="ko">한국어</option></select></div></header>
+  <header class="topbar"><a class="brand" href="./" aria-label="instanTex home">instan<span class="tex-wordmark">Tex</span></a><div class="language"><label for="language">Language</label><select id="language"><option value="en">English</option><option value="ko">한국어</option></select></div></header>
   <main>
-    <div class="intro"><span class="eyebrow" data-i18n="eyebrow">A LITTLE SPACE FOR BIG IDEAS</span><h1 data-i18n="heading">LaTeX, instantly.</h1><p data-i18n="intro">Write an equation. Copy it anywhere.</p></div>
     <section class="workspace" aria-label="Equation editor" data-i18n-aria="workspace">
       <div class="editor-pane"><div class="pane-heading"><label for="editor" data-i18n="input">YOUR LATEX</label><span data-i18n="hint">Type a command to get suggestions</span></div><div class="editor-wrap"><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-autocomplete="list" aria-controls="suggestions" aria-describedby="editor-help">E = mc^2</textarea><div id="suggestions" class="suggestions" role="listbox" aria-label="LaTeX commands" hidden></div></div><p class="editor-help" id="editor-help" data-i18n="editorHelp">Tip: Use Tab to complete a command.</p></div>
       <div class="preview-pane"><div class="pane-heading"><span data-i18n="preview">LIVE PREVIEW</span><span class="live"><span class="live-dot"></span><span data-i18n="live">LIVE</span></span></div><div id="preview" class="preview" aria-label="Equation preview" data-i18n-aria="previewLabel"></div><p id="render-status" class="render-status" role="status" aria-live="polite"></p></div>
     </section>
-    <div class="actions"><fieldset><legend data-i18n="format">COPY FORMAT</legend><div class="format-switch"><label><input type="radio" name="format" value="png"><span>PNG <small data-i18n="transparent">transparent</small></span></label><label><input type="radio" name="format" value="svg"><span>SVG <small data-i18n="vector">vector</small></span></label></div></fieldset><div class="action-buttons"><button id="download" class="secondary" type="button" data-i18n="download">Download</button><button id="copy" class="primary" type="button"><span data-i18n="copy">Copy image</span><span aria-hidden="true">↗</span></button></div></div>
-    <p class="footnote" data-i18n="footnote">Your equations stay in your browser.</p>
-  </main><footer><span>Instantex</span><span data-i18n="footer">Made for your next idea.</span></footer><div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div class="actions"><fieldset><legend data-i18n="format">COPY FORMAT</legend><div class="format-switch"><label><input type="radio" name="format" value="png"><span>PNG <small data-i18n="transparent">transparent</small></span></label><label><input type="radio" name="format" value="svg"><span>SVG <small data-i18n="vector">vector</small></span></label></div></fieldset><div class="action-buttons"><button id="download" class="secondary" type="button" data-i18n="download">Download</button><button id="copy" class="primary" type="button"><span data-i18n="copy">Copy image</span></button></div></div>
+  </main><div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body></html>
