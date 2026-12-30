@@ -1,0 +1,54 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => { await page.goto('/Instantex/'); await expect(page.locator('#preview svg')).toBeVisible(); });
+test('renders live and keeps last valid preview for malformed input', async ({page}) => {
+  await page.locator('#editor').fill('\\frac{1}{2}'); await expect(page.locator('#preview svg')).toBeVisible(); await expect(page.locator('#render-status')).toBeEmpty();
+  await page.locator('#editor').fill('\\frac{'); await expect(page.locator('#render-status')).toContainText('Invalid'); await expect(page.locator('#preview svg')).toBeVisible(); await expect(page.locator('#copy')).toBeDisabled();
+});
+test('repeated edits of a labeled equation remain valid', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{equation}x\\label{eq1}\\end{equation}');
+  await expect(page.locator('#copy')).toBeEnabled();
+  await editor.fill('\\begin{equation}xy\\label{eq1}\\end{equation}');
+  await expect(page.locator('#render-status')).toBeEmpty();
+  await expect(page.locator('#copy')).toBeEnabled();
+});
+test('completes by Tab and allows touching a suggestion', async ({page}) => {
+  const editor = page.locator('#editor'); await editor.fill('\\sqr'); await expect(page.getByRole('option',{name:'\\sqrt'})).toBeVisible(); await editor.press('Tab'); await expect(editor).toHaveValue('\\sqrt');
+  await editor.fill('\\alp'); await page.getByRole('option',{name:'\\alpha'}).click(); await expect(editor).toHaveValue('\\alpha');
+});
+test('persists language and format', async ({page}) => {
+  await page.locator('#language').selectOption('ko'); await page.locator('input[value=svg]').check(); await page.reload(); await expect(page.locator('h1')).toHaveText('LaTeX, 바로 완성.'); await expect(page.locator('input[value=svg]')).toBeChecked();
+});
+test('exports self-contained SVG and transparent PNG', async ({page}) => {
+  await page.locator('input[value=svg]').check(); let downloadPromise = page.waitForEvent('download'); await page.locator('#download').click(); let download = await downloadPromise; const svg = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString()); expect(svg).toContain('<defs>'); expect(svg).not.toMatch(/https?:\/\/(?!www.w3.org)/); expect(svg).toContain('<path');
+  await page.locator('input[value=png]').check(); downloadPromise = page.waitForEvent('download'); await page.locator('#download').click(); download = await downloadPromise; const data = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString('base64')); const pixel = await page.evaluate(async data => {const img = new Image(); img.src='data:image/png;base64,'+data; await img.decode(); const c=document.createElement('canvas'); c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return [img.width,img.height,ctx.getImageData(0,0,1,1).data[3]];}, data); expect(pixel[0]).toBeGreaterThan(0); expect(pixel[1]).toBeGreaterThan(0); expect(pixel[2]).toBe(0);
+});
+test('SVG unsupported falls back to PNG without changing selection', async ({page}) => {
+  await page.evaluate(() => {window.copiedType = ''; window.ClipboardItem = class {static supports(type) {return type !== 'image/svg+xml';} constructor(items) {window.copiedType = Object.keys(items)[0];}}; Object.defineProperty(navigator, 'clipboard', {value:{write: async () => {}}});});
+  await page.locator('input[value=svg]').check(); await page.locator('#copy').click(); await expect(page.locator('#toast')).toContainText('copied as PNG'); await expect(page.locator('input[value=svg]')).toBeChecked(); expect(await page.evaluate(() => window.copiedType)).toBe('image/png');
+});
+test('SVG copy rejection explains how to retry PNG with a fresh gesture', async ({page}) => {
+  await page.evaluate(() => {window.ClipboardItem = class {static supports() {return true;} constructor(items) {this.type = Object.keys(items)[0];}}; Object.defineProperty(navigator, 'clipboard', {value:{write: async () => {throw new Error('denied');}}});});
+  await page.locator('input[value=svg]').check(); await page.locator('#copy').click();
+  await expect(page.locator('#toast')).toContainText('Select PNG and copy again');
+});
+test('download keeps the format selected when generation started', async ({page}) => {
+  await page.evaluate(() => {const original = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {original.call(this, blob => {window.releasePng = () => callback(blob);}, ...args);};});
+  await page.locator('input[value=png]').check();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  await expect.poll(() => page.evaluate(() => typeof window.releasePng)).toBe('function');
+  await page.locator('input[value=svg]').check();
+  await page.evaluate(() => window.releasePng());
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('instantex.png');
+  const data = Buffer.concat(await (await download.createReadStream()).toArray());
+  expect(data.subarray(0, 8)).toEqual(Buffer.from([137,80,78,71,13,10,26,10]));
+});
+test('assistive MathML is visually hidden but remains in the accessibility tree', async ({page}) => {
+  const mathml = page.locator('#preview mjx-assistive-mml');
+  await expect(mathml).toHaveCount(1);
+  expect(await mathml.evaluate(el => ({position: getComputedStyle(el).position, ariaHidden: el.getAttribute('aria-hidden')}))).toEqual({position:'absolute', ariaHidden:null});
+});
+test('mobile viewport has no horizontal page overflow', async ({page}) => {await page.setViewportSize({width:375,height:812}); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();});
