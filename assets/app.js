@@ -29,21 +29,42 @@ function render() {
   updateButtons();
 }
 function scheduleRender() {clearTimeout(renderTimer); currentValid = false; updateButtons(); renderTimer = setTimeout(render, 120);}
-let suggestionValue = '', suggestionCursor = -1, suggestionEnd = -1, dismissed = false;
+let suggestionValue = '', suggestionCursor = -1, suggestionEnd = -1, dismissed = false, suggestionTouch = null;
 if (new URLSearchParams(location.search).get('diagnose') === '1') {
   import('./diagnostics.js?v=20261231-1').then(({startDiagnostics}) => startDiagnostics(editor, suggestions, () => ({composing, dismissed, matches: matches.length}))).catch(() => { console.error('Local diagnostics could not load.'); });
 }
 function rememberSelection() {suggestionValue = editor.value; suggestionCursor = editor.selectionStart; suggestionEnd = editor.selectionEnd;}
-function hideSuggestions() {suggestions.hidden = true; suggestions.replaceChildren(); editor.removeAttribute('aria-activedescendant'); matches = [];}
+function clearSuggestionTouch() {if (suggestionTouch) suggestionTouch.handled(); suggestionTouch = null;}
+function hideSuggestions() {clearSuggestionTouch(); suggestions.hidden = true; suggestions.replaceChildren(); editor.removeAttribute('aria-activedescendant'); matches = [];}
 function canChoose(command) {return !composing && editor.selectionStart === editor.selectionEnd && completions(editor.value, editor.selectionStart).includes(command);}
 function choose(command) {if (!canChoose(command)) {hideSuggestions(); return;} const result = applyCompletion(editor.value, editor.selectionStart, command); editor.value = result.value; editor.focus(); editor.setSelectionRange(result.cursor, result.cursor); rememberSelection(); hideSuggestions(); scheduleRender();}
 function showSuggestions() {
+  clearSuggestionTouch();
   rememberSelection();
   if (document.activeElement !== editor || composing || editor.selectionStart !== editor.selectionEnd) {hideSuggestions(); return;}
   matches = completions(editor.value, editor.selectionStart); active = 0; suggestions.replaceChildren();
   if (!matches.length) {hideSuggestions(); return;}
   const argument = /\\(?:begin|end)\{[A-Za-z*]*$/.test(editor.value.slice(0, editor.selectionStart));
-  matches.forEach((name, index) => {const button = document.createElement('button'); button.type = 'button'; button.id = 'suggestion-' + index; button.setAttribute('role','option'); button.textContent = (argument ? '' : '\\') + name; button.addEventListener('pointerdown', event => event.preventDefault()); button.addEventListener('click', () => choose(name)); suggestions.append(button);});
+  matches.forEach((name, index) => {
+    const button = document.createElement('button'); button.type = 'button'; button.id = 'suggestion-' + index; button.setAttribute('role','option'); button.textContent = (argument ? '' : '\\') + name;
+    let touchHandled = false;
+    button.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch') {touchHandled = false; event.preventDefault(); return;}
+      if (!event.isPrimary || !canChoose(name)) return;
+      // Suppress compatibility mouse down/up before the option disappears on pointerup;
+      // pointer events still allow scrolling, cancellation and tap validation.
+      event.preventDefault();
+      touchHandled = false;
+      suggestionTouch = {id:event.pointerId, button, name, x:event.clientX, y:event.clientY, value:editor.value, start:editor.selectionStart, end:editor.selectionEnd, moved:false, handled:() => {touchHandled = true;}};
+    });
+    // A zero-detail click can be keyboard/assistive activation, not a touch's compatibility click.
+    button.addEventListener('click', event => {
+      if (!button.isConnected || suggestions.hidden) return;
+      if (touchHandled && event.detail !== 0) {touchHandled = false; return;}
+      choose(name);
+    });
+    suggestions.append(button);
+  });
   suggestions.hidden = false; markActive();
 }
 function markActive() {Array.from(suggestions.children).forEach((el, i) => {el.classList.toggle('active', i === active); el.setAttribute('aria-selected', String(i === active));}); editor.setAttribute('aria-activedescendant','suggestion-' + active);}
@@ -51,7 +72,36 @@ editor.addEventListener('compositionstart', () => {composing = true; hideSuggest
 editor.addEventListener('compositionend', () => {composing = false; dismissed = false; scheduleRender(); showSuggestions();});
 editor.addEventListener('input', () => {if (!composing) {dismissed = false; scheduleRender(); showSuggestions();}});
 editor.addEventListener('focus', rememberSelection);
-editor.addEventListener('blur', hideSuggestions);
+editor.addEventListener('blur', () => {if (!suggestionTouch) hideSuggestions();});
+document.addEventListener('pointermove', event => {
+  const touch = suggestionTouch;
+  if (touch && event.pointerId === touch.id && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 10) touch.moved = true;
+}, true);
+let completedTouchId = null, completedTouchTimer = null;
+document.addEventListener('pointerdown', () => {completedTouchId = null; clearTimeout(completedTouchTimer);}, true);
+document.addEventListener('click', event => {
+  if (completedTouchId === null || !event.isTrusted || event.pointerType !== 'touch' || event.pointerId !== completedTouchId) return;
+  completedTouchId = null; clearTimeout(completedTouchTimer);
+  event.preventDefault(); event.stopImmediatePropagation();
+}, true);
+document.addEventListener('pointerup', event => {
+  const touch = suggestionTouch;
+  if (!touch || event.pointerId !== touch.id) return;
+  suggestionTouch = null; touch.handled();
+  const target = document.elementFromPoint(event.clientX, event.clientY);
+  if (!touch.moved && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) <= 10 && touch.button.contains(target) && editor.value === touch.value && editor.selectionStart === touch.start && editor.selectionEnd === touch.end && canChoose(touch.name)) {
+    completedTouchId = touch.id;
+    clearTimeout(completedTouchTimer);
+    completedTouchTimer = setTimeout(() => {completedTouchId = null;}, 1000);
+    choose(touch.name);
+  }
+  else if (document.activeElement !== editor) hideSuggestions();
+}, true);
+document.addEventListener('pointercancel', event => {
+  if (!suggestionTouch || event.pointerId !== suggestionTouch.id) return;
+  suggestionTouch.handled(); suggestionTouch = null;
+  if (document.activeElement !== editor) hideSuggestions();
+}, true);
 editor.addEventListener('click', () => {dismissed = false; showSuggestions();});
 function selectionChanged() {
   if (document.activeElement !== editor || composing) return;
