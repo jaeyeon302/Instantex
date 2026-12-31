@@ -2,7 +2,7 @@ import {completions, applyCompletion, readPreference, savePreference, safeTex} f
 const $ = id => document.getElementById(id);
 const editor = $('editor'), preview = $('preview'), suggestions = $('suggestions');
 const strings = {
-  en: {workspace:'Equation editor',input:'YOUR LATEX',hint:'Type a command to get suggestions',editorHelp:'Tip: Use Tab to complete a command.',preview:'PREVIEW',previewLabel:'Equation preview',format:'COPY FORMAT',transparent:'transparent',vector:'vector',download:'Download',copy:'Copy image',invalid:'Invalid LaTeX. Showing the last valid equation.',tooLong:'Input is limited to 5,000 characters. Showing the last valid equation.',unavailable:'Math rendering could not load. Check your connection and reload.',empty:'Enter an equation to get started.',copied:'Copied to clipboard.',fallback:'SVG copy is unavailable; copied as PNG instead.',failed:'Copy failed. Select PNG and copy again, or use Download.',downloadFailed:'Download failed. Please try again.'},
+  en: {workspace:'Equation editor',input:'Latex Input',hint:'Type a command to get suggestions',editorHelp:'Tip: Use Tab to complete a command.',preview:'Preview',previewLabel:'Equation preview',format:'COPY FORMAT',transparent:'transparent',vector:'vector',download:'Download',copy:'Copy image',invalid:'Invalid LaTeX. Showing the last valid equation.',tooLong:'Input is limited to 5,000 characters. Showing the last valid equation.',unavailable:'Math rendering could not load. Check your connection and reload.',empty:'Enter an equation to get started.',copied:'Copied to clipboard.',fallback:'SVG copy is unavailable; copied as PNG instead.',failed:'Copy failed. Select PNG and copy again, or use Download.',downloadFailed:'Download failed. Please try again.'},
   ko: {workspace:'수식 편집기',input:'LATEX 입력',hint:'명령어를 입력하면 추천해 드려요',editorHelp:'팁: Tab 키로 명령어를 완성하세요.',preview:'미리보기',previewLabel:'수식 미리보기',format:'복사 형식',transparent:'투명 배경',vector:'벡터',download:'다운로드',copy:'이미지 복사',invalid:'LaTeX 오류가 있습니다. 마지막으로 유효한 수식을 표시합니다.',tooLong:'입력은 5,000자로 제한됩니다. 마지막으로 유효한 수식을 표시합니다.',unavailable:'수식 렌더러를 불러오지 못했습니다. 연결을 확인하고 새로고침하세요.',empty:'수식을 입력해 주세요.',copied:'클립보드에 복사했습니다.',fallback:'SVG 복사를 지원하지 않아 PNG로 복사했습니다.',failed:'복사하지 못했습니다. PNG를 선택해 다시 복사하거나 다운로드해 주세요.',downloadFailed:'다운로드하지 못했습니다. 다시 시도해 주세요.'}
 };
 let storage; try {storage = window.localStorage;} catch {storage = null;}
@@ -29,13 +29,17 @@ function render() {
   updateButtons();
 }
 function scheduleRender() {clearTimeout(renderTimer); currentValid = false; updateButtons(); renderTimer = setTimeout(render, 120);}
+let suggestionValue = '', suggestionCursor = -1;
 function hideSuggestions() {suggestions.hidden = true; suggestions.replaceChildren(); editor.removeAttribute('aria-activedescendant'); matches = [];}
-function choose(command) {const result = applyCompletion(editor.value, editor.selectionStart, command); editor.value = result.value; editor.focus(); editor.setSelectionRange(result.cursor, result.cursor); hideSuggestions(); scheduleRender();}
+function canChoose(command) {return !composing && editor.selectionStart === editor.selectionEnd && completions(editor.value, editor.selectionStart).includes(command);}
+function choose(command) {if (!canChoose(command)) {hideSuggestions(); return;} const result = applyCompletion(editor.value, editor.selectionStart, command); editor.value = result.value; editor.focus(); editor.setSelectionRange(result.cursor, result.cursor); hideSuggestions(); scheduleRender();}
 function showSuggestions() {
   if (composing || editor.selectionStart !== editor.selectionEnd) {hideSuggestions(); return;}
   matches = completions(editor.value, editor.selectionStart); active = 0; suggestions.replaceChildren();
+  suggestionValue = editor.value; suggestionCursor = editor.selectionStart;
   if (!matches.length) {hideSuggestions(); return;}
-  matches.forEach((name, index) => {const button = document.createElement('button'); button.type = 'button'; button.id = 'suggestion-' + index; button.setAttribute('role','option'); button.textContent = '\\' + name; button.addEventListener('pointerdown', event => event.preventDefault()); button.addEventListener('click', () => choose(name)); suggestions.append(button);});
+  const argument = /\\(?:begin|end)\{[A-Za-z*]*$/.test(editor.value.slice(0, editor.selectionStart));
+  matches.forEach((name, index) => {const button = document.createElement('button'); button.type = 'button'; button.id = 'suggestion-' + index; button.setAttribute('role','option'); button.textContent = (argument ? '' : '\\') + name; button.addEventListener('pointerdown', event => event.preventDefault()); button.addEventListener('click', () => choose(name)); suggestions.append(button);});
   suggestions.hidden = false; markActive();
 }
 function markActive() {Array.from(suggestions.children).forEach((el, i) => {el.classList.toggle('active', i === active); el.setAttribute('aria-selected', String(i === active));}); editor.setAttribute('aria-activedescendant','suggestion-' + active);}
@@ -43,7 +47,8 @@ editor.addEventListener('compositionstart', () => {composing = true; hideSuggest
 editor.addEventListener('compositionend', () => {composing = false; scheduleRender(); showSuggestions();});
 editor.addEventListener('input', () => {if (!composing) {scheduleRender(); showSuggestions();}});
 editor.addEventListener('click', showSuggestions);
-editor.addEventListener('keydown', event => {if (composing || event.isComposing || suggestions.hidden) return; if (event.key === 'Tab' && !event.shiftKey) {event.preventDefault(); choose(matches[active]);} else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {event.preventDefault(); active = (active + (event.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length; markActive();} else if (event.key === 'Escape') hideSuggestions();});
+editor.addEventListener('selectionchange', () => {if (!suggestions.hidden && (editor.selectionStart !== editor.selectionEnd || editor.selectionStart !== suggestionCursor || editor.value !== suggestionValue)) showSuggestions();});
+editor.addEventListener('keydown', event => {if (composing || event.isComposing || suggestions.hidden) return; if (event.key === 'Tab' && !event.shiftKey) {if (!canChoose(matches[active])) {hideSuggestions(); return;} event.preventDefault(); choose(matches[active]);} else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {event.preventDefault(); active = (active + (event.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length; markActive();} else if (event.key === 'Escape') hideSuggestions();});
 document.addEventListener('pointerdown', e => {if (!e.target.closest('.editor-wrap')) hideSuggestions();});
 document.querySelectorAll('[data-lang]').forEach(button => button.addEventListener('click', () => {lang = button.dataset.lang; savePreference(storage,'language',lang); language();}));
 document.querySelectorAll('[name="format"]').forEach(el => {el.checked = el.value === format; el.addEventListener('change', () => {format = el.value; savePreference(storage,'format',format);});});
@@ -54,7 +59,51 @@ function svgBlob() {
   clone.setAttribute('xmlns','http://www.w3.org/2000/svg'); clone.setAttribute('width', String(Math.ceil(view[2] / 1000 * 32))); clone.setAttribute('height', String(Math.ceil(view[3] / 1000 * 32))); clone.style.color = '#111111';
   return new Blob([new XMLSerializer().serializeToString(clone)], {type:'image/svg+xml'});
 }
-function pngBlob(svg) {return new Promise((resolve,reject) => {const url = URL.createObjectURL(svg), img = new Image(); img.onload = () => {try {const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height; if (!canvas.width || !canvas.height || canvas.width * canvas.height > 16000000) throw Error('image too large'); canvas.getContext('2d').drawImage(img,0,0); canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('conversion failed')), 'image/png');} catch (error) {reject(error);} finally {URL.revokeObjectURL(url);}}; img.onerror = () => {URL.revokeObjectURL(url); reject(Error('image failed'));}; img.src = url;});}
+// MathJax's SVG viewBox uses 1000 units per em. A 12pt em at 600dpi is 100 pixels.
+function pngBlob(svg) {
+  return (async () => {
+    const doc = new DOMParser().parseFromString(await svg.text(), 'image/svg+xml');
+    const root = doc.documentElement;
+    const view = (root.getAttribute('viewBox') || '').trim().split(/[ ,]+/).map(Number);
+    if (view.length !== 4 || view.some(n => !Number.isFinite(n)) || view[2] <= 0 || view[3] <= 0) throw Error('invalid dimensions');
+    const width = Math.ceil(view[2] / 10), height = Math.ceil(view[3] / 10);
+    // Reject before allocating a canvas or decoding an oversized image.
+    if (width > 32767 || height > 32767 || width * height > 16000000) throw Error('image too large');
+    root.setAttribute('width', String(width)); root.setAttribute('height', String(height));
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)], {type:'image/svg+xml'}));
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {img.onload = resolve; img.onerror = () => reject(Error('image failed')); img.src = url;});
+      const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+      const context = canvas.getContext('2d'); if (!context) throw Error('canvas unavailable');
+      context.drawImage(img, 0, 0, width, height);
+      const png = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('conversion failed')), 'image/png'));
+      return await pngWithDensity(png);
+    } finally {URL.revokeObjectURL(url);}
+  })();
+}
+async function pngWithDensity(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 33 || ![137,80,78,71,13,10,26,10].every((v, i) => bytes[i] === v)) throw Error('invalid PNG');
+  const chunk = new Uint8Array(21), fields = new DataView(chunk.buffer);
+  fields.setUint32(0, 9); chunk.set([112,72,89,115], 4); fields.setUint32(8, 23622); fields.setUint32(12, 23622); chunk[16] = 1;
+  let crc = 0xffffffff;
+  for (let i = 4; i < 17; i++) {crc ^= chunk[i]; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);}
+  fields.setUint32(17, (crc ^ 0xffffffff) >>> 0);
+  const parts = [bytes.subarray(0, 8)]; let p = 8, foundHeader = false, foundEnd = false;
+  while (p + 12 <= bytes.length) {
+    const length = data.getUint32(p), end = p + 12 + length;
+    if (end > bytes.length) throw Error('invalid PNG chunk');
+    const type = String.fromCharCode(...bytes.subarray(p + 4, p + 8));
+    if (!foundHeader) {if (type !== 'IHDR' || length !== 13) throw Error('invalid PNG header'); foundHeader = true; parts.push(bytes.subarray(p, end), chunk);}
+    else if (type !== 'pHYs') parts.push(bytes.subarray(p, end));
+    p = end;
+    if (type === 'IEND') {foundEnd = true; break;}
+  }
+  if (!foundEnd || p !== bytes.length) throw Error('invalid PNG end');
+  return new Blob(parts, {type:'image/png'});
+}
 async function writeImage(type, promise) {await navigator.clipboard.write([new ClipboardItem({[type]:promise})]);}
 $('copy').addEventListener('click', async () => {try {const svg = svgBlob(); if (!navigator.clipboard?.write || !window.ClipboardItem) throw Error('clipboard unavailable'); if (format === 'svg') {if (ClipboardItem.supports?.('image/svg+xml') === false) {await writeImage('image/png', pngBlob(svg)); toast('fallback'); return;} try {await writeImage('image/svg+xml', Promise.resolve(svg)); toast('copied'); return;} catch {await writeImage('image/png', pngBlob(svg)); toast('fallback'); return;}} await writeImage('image/png', pngBlob(svg)); toast('copied');} catch {toast('failed');}});
 $('download').addEventListener('click', async () => {try {const selectedFormat = format; const svg = svgBlob(); const blob = selectedFormat === 'svg' ? svg : await pngBlob(svg); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'instantex.' + selectedFormat; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);} catch {toast('downloadFailed');}});

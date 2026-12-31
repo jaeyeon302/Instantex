@@ -25,6 +25,101 @@ test('completes by Tab and allows touching a suggestion', async ({page}) => {
   const editor = page.locator('#editor'); await editor.fill('\\sqr'); await expect(page.getByRole('option',{name:'\\sqrt'})).toBeVisible(); await editor.press('Tab'); await expect(editor).toHaveValue('\\sqrt');
   await editor.fill('\\alp'); await page.getByRole('option',{name:'\\alpha'}).click(); await expect(editor).toHaveValue('\\alpha');
 });
+test('environment completion works with Tab and touch and preserves braces', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{mat}');
+  await editor.evaluate(el => el.setSelectionRange(10, 10));
+  await editor.click();
+  await editor.evaluate(el => {el.setSelectionRange(10, 10); el.dispatchEvent(new Event('click'));});
+  await expect(page.getByRole('option',{name:'matrix', exact:true})).toBeVisible();
+  await editor.press('Tab'); await expect(editor).toHaveValue('\\begin{matrix}');
+  await page.setViewportSize({width:320,height:812});
+  await editor.fill('\\end{mat');
+  await page.getByRole('option',{name:'matrix',exact:true}).click();
+  await expect(editor).toHaveValue('\\end{matrix}');
+});
+test('Tab leaves closed complete environments unchanged and moves focus', async ({page}) => {
+  const editor = page.locator('#editor');
+  for (const name of ['align', 'matrix']) {
+    const value = `\\begin{${name} }`;
+    await editor.fill(value);
+    await editor.evaluate((el, cursor) => { el.setSelectionRange(cursor, cursor); el.dispatchEvent(new Event('click')); }, 7 + name.length);
+    await expect(page.locator('#suggestions')).toBeHidden();
+    await editor.press('Tab');
+    await expect(editor).toHaveValue(value);
+    await expect(editor).not.toBeFocused();
+  }
+});
+test('touchscreen selects an environment suggestion', async ({browser}) => {
+  const context = await browser.newContext({baseURL:'http://127.0.0.1:8173', viewport:{width:320,height:812}, hasTouch:true, isMobile:true});
+  try {
+    const page = await context.newPage(); await page.goto('/Instantex/');
+    const editor = page.locator('#editor'); await editor.fill('\\begin{mat');
+    const option = page.getByRole('option',{name:'matrix',exact:true});
+    await expect(option).toHaveCSS('color','rgb(255, 0, 0)');
+    await option.tap(); await expect(editor).toHaveValue('\\begin{matrix}');
+  } finally {await context.close();}
+});
+test('selection changes and IME composition dismiss suggestions without changing text', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{mat');
+  await expect(page.getByRole('option',{name:'matrix',exact:true})).toBeVisible();
+  await editor.evaluate(el => el.setSelectionRange(7, 10));
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await expect(editor).toHaveValue('\\begin{mat');
+  await editor.evaluate(el => {el.setSelectionRange(10, 10); el.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true})); el.dispatchEvent(new Event('input', {bubbles:true}));});
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await editor.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true})));
+  await expect(page.getByRole('option',{name:'matrix',exact:true})).toBeVisible();
+});
+test('moving Home dismisses stale suggestions and Tab moves focus', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{mat');
+  await expect(page.getByRole('option',{name:'matrix',exact:true})).toBeVisible();
+  await editor.press('Home');
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await editor.press('Tab');
+  await expect(editor).not.toBeFocused();
+  await expect(editor).toHaveValue('\\begin{mat');
+});
+test('Tab checks the current cursor before an asynchronous selectionchange', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{mat');
+  const prevented = await editor.evaluate(el => {
+    el.setSelectionRange(0, 0);
+    return !el.dispatchEvent(new KeyboardEvent('keydown', {key:'Tab', bubbles:true, cancelable:true}));
+  });
+  expect(prevented).toBe(false);
+  await expect(editor).toHaveValue('\\begin{mat');
+});
+test('horizontal cursor keys refresh or dismiss the visible list', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\sqr + \\alp');
+  await expect(page.getByRole('option',{name:'\\alpha'})).toBeVisible();
+  await editor.press('ArrowLeft');
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await editor.press('End');
+  await editor.evaluate(el => el.dispatchEvent(new Event('click')));
+  await expect(page.getByRole('option',{name:'\\alpha'})).toBeVisible();
+  await editor.press('Home');
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await editor.press('ArrowRight');
+  await expect(page.locator('#suggestions')).toBeHidden();
+});
+test('unchanged selection events retain the active suggestion for Tab', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\s');
+  await editor.press('ArrowDown');
+  const selected = page.locator('#suggestions [aria-selected="true"]');
+  const command = await selected.textContent();
+  await editor.evaluate(el => el.dispatchEvent(new Event('selectionchange')));
+  await expect(selected).toHaveText(command);
+  await editor.press('Tab');
+  await expect(editor).toHaveValue(command);
+});
+test('English input label uses the requested casing', async ({page}) => {
+  await expect(page.locator('label[for=editor]')).toHaveText('Latex Input');
+});
 test('first suggestion stays red while arrow keys move selection', async ({page}) => {
   const editor = page.locator('#editor'); await editor.fill('\\s');
   const options = page.getByRole('option'); expect(await options.count()).toBeGreaterThan(1);
@@ -36,7 +131,7 @@ test('first suggestion stays red while arrow keys move selection', async ({page}
 });
 test('preview heading is localized without live indicators', async ({page}) => {
   const heading = page.locator('.preview-pane .pane-heading');
-  await expect(heading).toHaveText('PREVIEW');
+  await expect(heading).toHaveText('Preview');
   await expect(heading.locator('[data-i18n=preview]')).toHaveCSS('font-weight','700');
   await page.getByRole('button',{name:'한국어'}).click();
   await expect(heading).toHaveText('미리보기');
@@ -93,6 +188,12 @@ test('language labels are smaller than the wordmark with usable touch targets', 
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
+  }
+});
+test('preview heading remains visible at mobile widths', async ({page}) => {
+  for (const width of [320,375,390]) {
+    await page.setViewportSize({width, height:812});
+    await expect(page.locator('.preview-pane .pane-heading [data-i18n=preview]')).toBeVisible();
   }
 });
 test('mobile viewport keeps language buttons visible without horizontal overflow', async ({page}) => {

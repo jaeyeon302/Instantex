@@ -11,3 +11,5 @@ Serve the repository over HTTP, for example `python -m http.server 8000`, and op
 GitHub Pages/Jekyll can publish the repository as-is. Asset URLs are relative, including under a project base path. No server-side rendering is required. The app does not send equation text to a service; language and format settings are stored locally where available.
 
 SVG clipboard support varies by browser and operating system. Unsupported SVG copying falls back to PNG when possible; if copying fails, use Download. A browser may reject the fallback after a failed SVG write because it requires a new user gesture. Native browser/OS/app compatibility should be verified on target devices.
+
+PNG images are rasterized at 600 dpi for a 12 pt mathematical em. Downloaded PNG files include density metadata (23,622 pixels per metre). Clipboard transfers may discard that metadata: in Windows Chrome and Edge tests, the pixel dimensions survived but the PNG density metadata did not. Applications may therefore choose a different physical size on paste. The image is limited to 16 million pixels; very large equations may fail to export.
