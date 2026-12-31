@@ -4,7 +4,7 @@ test('touch completion survives blur before pointerup', async ({browser}) => {
   const context = await browser.newContext({...devices['iPhone 13'], baseURL:'http://127.0.0.1:8173'});
   try {
     const page = await context.newPage();
-    await page.goto('/Instantex/?diagnose=1');
+    await page.goto('/Instantex/');
     const editor = page.locator('#editor');
     await editor.fill('prefix \\beg suffix');
     await editor.evaluate(el => {el.setSelectionRange(11, 11); el.dispatchEvent(new Event('click'));});

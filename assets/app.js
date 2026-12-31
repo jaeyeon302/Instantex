@@ -30,9 +30,6 @@ function render() {
 }
 function scheduleRender() {clearTimeout(renderTimer); currentValid = false; updateButtons(); renderTimer = setTimeout(render, 120);}
 let suggestionValue = '', suggestionCursor = -1, suggestionEnd = -1, dismissed = false, suggestionTouch = null;
-if (new URLSearchParams(location.search).get('diagnose') === '1') {
-  import('./diagnostics.js?v=20261231-1').then(({startDiagnostics}) => startDiagnostics(editor, suggestions, () => ({composing, dismissed, matches: matches.length}))).catch(() => { console.error('Local diagnostics could not load.'); });
-}
 function rememberSelection() {suggestionValue = editor.value; suggestionCursor = editor.selectionStart; suggestionEnd = editor.selectionEnd;}
 function clearSuggestionTouch() {if (suggestionTouch) suggestionTouch.handled(); suggestionTouch = null;}
 function hideSuggestions() {clearSuggestionTouch(); suggestions.hidden = true; suggestions.replaceChildren(); editor.removeAttribute('aria-activedescendant'); matches = [];}
