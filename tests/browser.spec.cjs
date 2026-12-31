@@ -23,8 +23,29 @@ test('completes by Tab and allows touching a suggestion', async ({page}) => {
   const editor = page.locator('#editor'); await editor.fill('\\sqr'); await expect(page.getByRole('option',{name:'\\sqrt'})).toBeVisible(); await editor.press('Tab'); await expect(editor).toHaveValue('\\sqrt');
   await editor.fill('\\alp'); await page.getByRole('option',{name:'\\alpha'}).click(); await expect(editor).toHaveValue('\\alpha');
 });
+test('first suggestion stays red while arrow keys move selection', async ({page}) => {
+  const editor = page.locator('#editor'); await editor.fill('\\s');
+  const options = page.getByRole('option'); expect(await options.count()).toBeGreaterThan(1);
+  await expect(options.nth(0)).toHaveCSS('color','rgb(255, 0, 0)');
+  await expect(options.nth(1)).toHaveCSS('color','rgb(0, 0, 0)');
+  await editor.press('ArrowDown'); await expect(options.nth(1)).toHaveAttribute('aria-selected','true');
+  await expect(options.nth(0)).toHaveCSS('color','rgb(255, 0, 0)'); await expect(options.nth(1)).toHaveCSS('color','rgb(0, 0, 0)');
+  await editor.press('ArrowUp'); await expect(options.nth(0)).toHaveAttribute('aria-selected','true');
+});
+test('preview heading is localized without live indicators', async ({page}) => {
+  const heading = page.locator('.preview-pane .pane-heading');
+  await expect(heading).toHaveText('PREVIEW');
+  await expect(heading.locator('[data-i18n=preview]')).toHaveCSS('font-weight','700');
+  await page.getByRole('button',{name:'한국어'}).click();
+  await expect(heading).toHaveText('미리보기');
+});
 test('persists language and format', async ({page}) => {
-  await page.locator('#language').selectOption('ko'); await page.locator('input[value=svg]').check(); await page.reload(); await expect(page.locator('label[for=editor]')).toHaveText('LATEX 입력'); await expect(page.locator('input[value=svg]')).toBeChecked();
+  const en = page.getByRole('button', {name:'EN', exact:true});
+  const ko = page.getByRole('button', {name:'한국어', exact:true});
+  await expect(en).toHaveAttribute('aria-pressed','true');
+  await ko.click(); await expect(ko).toHaveAttribute('aria-pressed','true');
+  await page.locator('input[value=svg]').check(); await page.reload(); await expect(page.locator('label[for=editor]')).toHaveText('LATEX 입력'); await expect(ko).toHaveAttribute('aria-pressed','true'); await expect(page.locator('input[value=svg]')).toBeChecked();
+  await en.click(); await expect(page.locator('html')).toHaveAttribute('lang','en');
 });
 test('exports self-contained SVG and transparent PNG', async ({page}) => {
   await page.locator('input[value=svg]').check(); let downloadPromise = page.waitForEvent('download'); await page.locator('#download').click(); let download = await downloadPromise; const svg = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString()); expect(svg).toContain('<defs>'); expect(svg).not.toMatch(/https?:\/\/(?!www.w3.org)/); expect(svg).toContain('<path');
@@ -57,4 +78,11 @@ test('assistive MathML is visually hidden but remains in the accessibility tree'
   await expect(mathml).toHaveCount(1);
   expect(await mathml.evaluate(el => ({position: getComputedStyle(el).position, ariaHidden: el.getAttribute('aria-hidden')}))).toEqual({position:'absolute', ariaHidden:null});
 });
-test('mobile viewport has no horizontal page overflow', async ({page}) => {await page.setViewportSize({width:375,height:812}); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();});
+test('mobile viewport keeps language buttons visible without horizontal overflow', async ({page}) => {
+  await page.setViewportSize({width:320,height:812});
+  const en = page.getByRole('button',{name:'EN',exact:true}), ko = page.getByRole('button',{name:'한국어',exact:true});
+  await expect(en).toBeVisible(); await expect(ko).toBeVisible();
+  const box = await ko.boundingBox(); expect(box.x + box.width).toBeLessThanOrEqual(320);
+  await ko.click(); await expect(page.locator('.preview-pane .pane-heading')).toHaveText('미리보기');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});

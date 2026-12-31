@@ -10,14 +10,14 @@ textarea{font-family:InstantexNanum,Consolas,monospace}
 .brand{font-size:20px;letter-spacing:-.02em;gap:0;align-items:baseline}
 @font-face{font-family:InstanTexMath;src:url("vendor/MathJax_Main-Regular.woff") format("woff");font-style:normal;font-weight:400;font-display:swap}
 .tex-wordmark{font-family:InstanTexMath,serif;font-weight:400;font-style:normal;letter-spacing:-.03em}
-.language select{min-height:40px}
+.lang{display:flex}.lang button{padding:4px 10px;border:0;background:none;color:#666;cursor:pointer}.lang button+button{border-left:1px solid #d5d5d5}.lang button:hover{color:#212121}.lang button[aria-pressed="true"]{color:#212121;font-weight:700}@media(max-width:420px){.lang button{padding:4px 6px}}
 main{width:auto;margin:24px;flex:1}
 .workspace{min-height:360px;box-shadow:none;border-color:#d5d5d5}
 .editor-pane,.preview-pane{padding:16px 20px}.editor-pane{border-color:#d5d5d5}
-.pane-heading,legend{font-size:12px;letter-spacing:0;color:#212121}.pane-heading>span:last-child:not(.live){color:#666}
+.pane-heading,legend{font-size:12px;letter-spacing:0;color:#212121}.pane-heading>span:last-child:not(.live){color:#666}.preview-pane .pane-heading>span:last-child{font-size:12px;font-weight:bold;color:#212121}
 textarea{margin-top:20px;height:220px;color:#212121}textarea:focus-visible{outline:2px solid #f00}
 .editor-help{color:#666}.render-status{color:#b51f1f}.live{color:#666}.live-dot{display:none}
-.preview{min-height:250px}.suggestions{border-color:#212121;box-shadow:none}.suggestions button:hover,.suggestions button.active{background:#f4f4f4;color:#212121}
+.preview{min-height:250px}.suggestions{border-color:#212121;box-shadow:none}.suggestions button,.suggestions button:hover,.suggestions button.active{color:#000}.suggestions button:hover,.suggestions button.active{background:#f4f4f4}.suggestions button:first-child,.suggestions button:first-child:hover,.suggestions button:first-child.active{color:#ff0000}
 .actions{padding-top:16px}.format-switch{border-color:#212121}.format-switch input:checked+span{box-shadow:inset 0 -2px #f00;background:#f4f4f4}.format-switch input:focus-visible+span{outline:2px solid #f00}.format-switch small{color:#666}
 .action-buttons button{min-height:40px;padding:0 16px}.primary{border-color:#212121;background:#212121;gap:12px}.primary:hover{background:#000}.secondary{border-color:#212121}.secondary:hover{background:#212121;color:#fff}.toast{border-radius:0;box-shadow:none}
 @media(max-width:700px){.topbar{height:48px;padding:0 16px}main{margin:16px}.workspace{grid-template-columns:1fr}.editor-pane{border-right:0;border-bottom:1px solid #d5d5d5}.editor-pane,.preview-pane{padding:16px}textarea{height:140px}.preview{min-height:160px}.action-buttons button{min-height:44px}}
