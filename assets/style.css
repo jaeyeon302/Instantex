@@ -10,7 +10,7 @@ textarea{font-family:InstantexNanum,Consolas,monospace}
 .brand{font-size:20px;letter-spacing:-.02em;gap:0;align-items:baseline}
 @font-face{font-family:InstanTexMath;src:url("vendor/MathJax_Main-Regular.woff") format("woff");font-style:normal;font-weight:400;font-display:swap}
 .tex-wordmark{font-family:InstanTexMath,serif;font-weight:400;font-style:normal;letter-spacing:-.03em}
-.lang{display:flex}.lang button{padding:4px 10px;border:0;background:none;color:#666;cursor:pointer}.lang button+button{border-left:1px solid #d5d5d5}.lang button:hover{color:#212121}.lang button[aria-pressed="true"]{color:#212121;font-weight:700}@media(max-width:420px){.lang button{padding:4px 6px}}
+.lang{display:flex}.lang button{min-width:44px;min-height:44px;padding:4px 10px;border:0;background:none;color:#666;font-size:13px;cursor:pointer}.lang button+button{border-left:1px solid #d5d5d5}.lang button:hover{color:#212121}.lang button[aria-pressed="true"]{color:#212121;font-weight:700}@media(max-width:420px){.lang button{padding:4px 6px}}
 main{width:auto;margin:24px;flex:1}
 .workspace{min-height:360px;box-shadow:none;border-color:#d5d5d5}
 .editor-pane,.preview-pane{padding:16px 20px}.editor-pane{border-color:#d5d5d5}

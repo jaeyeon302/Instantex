@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => { await page.goto('/Instantex/'); await expect(page.locator('#preview svg')).toBeVisible(); });
 test('shows a compact wordmark without a separate logo or marketing intro', async ({page}) => {
-  await expect(page.locator('.brand')).toHaveText('instanTex');
+  await expect(page).toHaveTitle('InstanTex');
+  await expect(page.locator('.brand')).toHaveText('InstanTex');
+  await expect(page.locator('.brand')).toHaveAttribute('aria-label', 'InstanTex home');
   await expect(page.locator('.brand .tex-wordmark')).toHaveText('Tex');
   await expect(page.locator('.brand-mark, .intro')).toHaveCount(0);
   await expect(page.locator('#editor')).toBeVisible();
@@ -77,6 +79,21 @@ test('assistive MathML is visually hidden but remains in the accessibility tree'
   const mathml = page.locator('#preview mjx-assistive-mml');
   await expect(mathml).toHaveCount(1);
   expect(await mathml.evaluate(el => ({position: getComputedStyle(el).position, ariaHidden: el.getAttribute('aria-hidden')}))).toEqual({position:'absolute', ariaHidden:null});
+});
+test('language labels are smaller than the wordmark with usable touch targets', async ({page}) => {
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({width, height: 812});
+    const brandSize = await page.locator('.brand').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    for (const button of await page.locator('.lang button').all()) {
+      const size = await button.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      const box = await button.boundingBox();
+      expect(size).toBeLessThan(brandSize);
+      expect(size).toBeGreaterThanOrEqual(12);
+      expect(size).toBeLessThanOrEqual(13);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  }
 });
 test('mobile viewport keeps language buttons visible without horizontal overflow', async ({page}) => {
   await page.setViewportSize({width:320,height:812});
