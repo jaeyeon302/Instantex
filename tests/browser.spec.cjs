@@ -92,6 +92,39 @@ test('Tab checks the current cursor before an asynchronous selectionchange', asy
   expect(prevented).toBe(false);
   await expect(editor).toHaveValue('\\begin{mat');
 });
+test('moving back into an environment argument reopens suggestions', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{');
+  await expect(page.getByRole('option', {name:'matrix', exact:true})).toBeVisible();
+  await editor.press('ArrowLeft');
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await editor.press('ArrowRight');
+  await expect(page.getByRole('option', {name:'matrix', exact:true})).toBeVisible();
+});
+test('Escape stays dismissed until an input edit and Tab is not trapped', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{');
+  await editor.press('Escape');
+  await editor.press('ArrowLeft'); await editor.press('ArrowRight');
+  await expect(page.locator('#suggestions')).toBeHidden();
+  await editor.press('Tab'); await expect(editor).not.toBeFocused();
+  await editor.focus(); await editor.press('m');
+  await expect(page.getByRole('option', {name:'matrix', exact:true})).toBeVisible();
+});
+test('an autocorrection input after blur does not reopen suggestions', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{mat');
+  await page.getByRole('button', {name:'EN', exact:true}).focus();
+  await editor.evaluate(el => {el.value = '\\begin{mat'; el.setSelectionRange(el.value.length, el.value.length); el.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertReplacementText'}));});
+  await expect(page.locator('#suggestions')).toBeHidden();
+});
+test('selection events while blurred do not reopen suggestions', async ({page}) => {
+  const editor = page.locator('#editor');
+  await editor.fill('\\begin{mat');
+  await page.getByRole('button', {name:'EN', exact:true}).focus();
+  await editor.evaluate(el => {el.setSelectionRange(7, 7); el.dispatchEvent(new Event('selectionchange')); el.dispatchEvent(new Event('select'));});
+  await expect(page.locator('#suggestions')).toBeHidden();
+});
 test('horizontal cursor keys refresh or dismiss the visible list', async ({page}) => {
   const editor = page.locator('#editor');
   await editor.fill('\\sqr + \\alp');

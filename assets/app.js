@@ -29,14 +29,15 @@ function render() {
   updateButtons();
 }
 function scheduleRender() {clearTimeout(renderTimer); currentValid = false; updateButtons(); renderTimer = setTimeout(render, 120);}
-let suggestionValue = '', suggestionCursor = -1;
+let suggestionValue = '', suggestionCursor = -1, suggestionEnd = -1, dismissed = false;
+function rememberSelection() {suggestionValue = editor.value; suggestionCursor = editor.selectionStart; suggestionEnd = editor.selectionEnd;}
 function hideSuggestions() {suggestions.hidden = true; suggestions.replaceChildren(); editor.removeAttribute('aria-activedescendant'); matches = [];}
 function canChoose(command) {return !composing && editor.selectionStart === editor.selectionEnd && completions(editor.value, editor.selectionStart).includes(command);}
-function choose(command) {if (!canChoose(command)) {hideSuggestions(); return;} const result = applyCompletion(editor.value, editor.selectionStart, command); editor.value = result.value; editor.focus(); editor.setSelectionRange(result.cursor, result.cursor); hideSuggestions(); scheduleRender();}
+function choose(command) {if (!canChoose(command)) {hideSuggestions(); return;} const result = applyCompletion(editor.value, editor.selectionStart, command); editor.value = result.value; editor.focus(); editor.setSelectionRange(result.cursor, result.cursor); rememberSelection(); hideSuggestions(); scheduleRender();}
 function showSuggestions() {
-  if (composing || editor.selectionStart !== editor.selectionEnd) {hideSuggestions(); return;}
+  rememberSelection();
+  if (document.activeElement !== editor || composing || editor.selectionStart !== editor.selectionEnd) {hideSuggestions(); return;}
   matches = completions(editor.value, editor.selectionStart); active = 0; suggestions.replaceChildren();
-  suggestionValue = editor.value; suggestionCursor = editor.selectionStart;
   if (!matches.length) {hideSuggestions(); return;}
   const argument = /\\(?:begin|end)\{[A-Za-z*]*$/.test(editor.value.slice(0, editor.selectionStart));
   matches.forEach((name, index) => {const button = document.createElement('button'); button.type = 'button'; button.id = 'suggestion-' + index; button.setAttribute('role','option'); button.textContent = (argument ? '' : '\\') + name; button.addEventListener('pointerdown', event => event.preventDefault()); button.addEventListener('click', () => choose(name)); suggestions.append(button);});
@@ -44,11 +45,21 @@ function showSuggestions() {
 }
 function markActive() {Array.from(suggestions.children).forEach((el, i) => {el.classList.toggle('active', i === active); el.setAttribute('aria-selected', String(i === active));}); editor.setAttribute('aria-activedescendant','suggestion-' + active);}
 editor.addEventListener('compositionstart', () => {composing = true; hideSuggestions();});
-editor.addEventListener('compositionend', () => {composing = false; scheduleRender(); showSuggestions();});
-editor.addEventListener('input', () => {if (!composing) {scheduleRender(); showSuggestions();}});
-editor.addEventListener('click', showSuggestions);
-editor.addEventListener('selectionchange', () => {if (!suggestions.hidden && (editor.selectionStart !== editor.selectionEnd || editor.selectionStart !== suggestionCursor || editor.value !== suggestionValue)) showSuggestions();});
-editor.addEventListener('keydown', event => {if (composing || event.isComposing || suggestions.hidden) return; if (event.key === 'Tab' && !event.shiftKey) {if (!canChoose(matches[active])) {hideSuggestions(); return;} event.preventDefault(); choose(matches[active]);} else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {event.preventDefault(); active = (active + (event.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length; markActive();} else if (event.key === 'Escape') hideSuggestions();});
+editor.addEventListener('compositionend', () => {composing = false; dismissed = false; scheduleRender(); showSuggestions();});
+editor.addEventListener('input', () => {if (!composing) {dismissed = false; scheduleRender(); showSuggestions();}});
+editor.addEventListener('focus', rememberSelection);
+editor.addEventListener('blur', hideSuggestions);
+editor.addEventListener('click', () => {dismissed = false; showSuggestions();});
+function selectionChanged() {
+  if (document.activeElement !== editor || composing) return;
+  if (editor.selectionStart === suggestionCursor && editor.selectionEnd === suggestionEnd && editor.value === suggestionValue) return;
+  if (dismissed) {rememberSelection(); return;}
+  showSuggestions();
+}
+editor.addEventListener('selectionchange', selectionChanged);
+editor.addEventListener('select', selectionChanged);
+editor.addEventListener('keyup', event => {if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) selectionChanged();});
+editor.addEventListener('keydown', event => {if (composing || event.isComposing || suggestions.hidden) return; if (event.key === 'Tab' && !event.shiftKey) {if (!canChoose(matches[active])) {hideSuggestions(); return;} event.preventDefault(); choose(matches[active]);} else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {event.preventDefault(); active = (active + (event.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length; markActive();} else if (event.key === 'Escape') {dismissed = true; hideSuggestions();}});
 document.addEventListener('pointerdown', e => {if (!e.target.closest('.editor-wrap')) hideSuggestions();});
 document.querySelectorAll('[data-lang]').forEach(button => button.addEventListener('click', () => {lang = button.dataset.lang; savePreference(storage,'language',lang); language();}));
 document.querySelectorAll('[name="format"]').forEach(el => {el.checked = el.value === format; el.addEventListener('change', () => {format = el.value; savePreference(storage,'format',format);});});
