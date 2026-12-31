@@ -1,0 +1,9 @@
+title: Instantex
+exclude:
+  - node_modules
+  - tests
+  - plan
+  - package.json
+  - package-lock.json
+  - playwright.config.cjs
+  - README.md
