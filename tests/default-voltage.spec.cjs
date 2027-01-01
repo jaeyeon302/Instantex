@@ -4,13 +4,14 @@ test('initial example renders the exact voltage equation in the right preview', 
   await page.goto('/Instantex/');
   const editor = page.locator('#editor');
   const expected = [
-    String.raw`\mathbf{v}{dqs}^e`,
-    String.raw`=R_s\mathbf{i}{dqs}^e`,
-    String.raw`+\frac{d}{dt}\mathbf{\lambda}{dqs}^e`,
-    String.raw`+\omega_e\mathbf{J}\mathbf{\lambda}{dqs}^e`,
+    String.raw`\mathbf{v}_{dqs}^e`,
+    String.raw`=R_s\mathbf{i}_{dqs}^e`,
+    String.raw`+\frac{d}{dt}\mathbf{\lambda}_{dqs}^e`,
+    String.raw`+\omega_e\mathbf{J}\mathbf{\lambda}_{dqs}^e`,
   ].join('\n');
   await expect(editor).toHaveValue(expected);
   await expect(page.locator('#preview svg')).toBeVisible();
+  await expect(page.locator('#preview [data-mml-node="msubsup"]')).toHaveCount(4);
   await expect(page.locator('#preview [data-mml-node="merror"]')).toHaveCount(0);
   await expect(page.locator('#render-status')).toHaveText('');
   const editorBox = await editor.boundingBox();
