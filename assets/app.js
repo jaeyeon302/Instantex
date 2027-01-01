@@ -1,4 +1,4 @@
-import {completions, applyCompletion, readPreference, savePreference, safeTex} from './core.js';
+import {completions, applyCompletion, readPreference, savePreference, safeTex} from './core.js?v=20270101-pair1';
 const $ = id => document.getElementById(id);
 const editor = $('editor'), preview = $('preview'), suggestions = $('suggestions');
 const strings = {

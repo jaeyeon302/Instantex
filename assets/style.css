@@ -15,7 +15,7 @@ main{width:auto;margin:24px;flex:1}
 .workspace{min-height:360px;box-shadow:none;border-color:#d5d5d5}
 .editor-pane,.preview-pane{padding:16px 20px}.editor-pane{border-color:#d5d5d5}
 .pane-heading,legend{font-size:12px;letter-spacing:0;color:#212121}.pane-heading>span:last-child:not(.live){color:#666}.preview-pane .pane-heading>span:last-child{font-size:12px;font-weight:bold;color:#212121}
-textarea{margin-top:20px;height:220px;color:#212121}textarea:focus-visible{outline:2px solid #f00}
+textarea{margin-top:20px;height:220px;color:#212121}#editor{font-size:10pt}textarea:focus-visible{outline:2px solid #f00}
 .editor-help{color:#666}.render-status{color:#b51f1f}.live{color:#666}.live-dot{display:none}
 .preview{min-height:250px}.suggestions{border-color:#212121;box-shadow:none}.suggestions button,.suggestions button:hover,.suggestions button.active{color:#000}.suggestions button:hover,.suggestions button.active{background:#f4f4f4}.suggestions button:first-child,.suggestions button:first-child:hover,.suggestions button:first-child.active{color:#ff0000}
 .actions{padding-top:16px}.format-switch{border-color:#212121}.format-switch input:checked+span{box-shadow:inset 0 -2px #f00;background:#f4f4f4}.format-switch input:focus-visible+span{outline:2px solid #f00}.format-switch small{color:#666}
