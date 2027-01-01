@@ -32,7 +32,7 @@ test('environment completion works with Tab and touch and preserves braces', asy
   await editor.click();
   await editor.evaluate(el => {el.setSelectionRange(10, 10); el.dispatchEvent(new Event('click'));});
   await expect(page.getByRole('option',{name:'matrix', exact:true})).toBeVisible();
-  await editor.press('Tab'); await expect(editor).toHaveValue('\\begin{matrix}');
+  await editor.press('Tab'); await expect(editor).toHaveValue('\\begin{matrix}\n\n\\end{matrix}');
   await page.setViewportSize({width:320,height:812});
   await editor.fill('\\end{mat');
   await page.getByRole('option',{name:'matrix',exact:true}).click();
@@ -57,7 +57,7 @@ test('touchscreen selects an environment suggestion', async ({browser}) => {
     const editor = page.locator('#editor'); await editor.fill('\\begin{mat');
     const option = page.getByRole('option',{name:'matrix',exact:true});
     await expect(option).toHaveCSS('color','rgb(255, 0, 0)');
-    await option.tap(); await expect(editor).toHaveValue('\\begin{matrix}');
+    await option.tap(); await expect(editor).toHaveValue('\\begin{matrix}\n\n\\end{matrix}');
   } finally {await context.close();}
 });
 test('selection changes and IME composition dismiss suggestions without changing text', async ({page}) => {
